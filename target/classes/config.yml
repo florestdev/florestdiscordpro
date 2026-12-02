@@ -1,0 +1,140 @@
+# ==========================================================
+# FlorestDiscordPRO 1.4 - Полная конфигурация
+# ==========================================================
+
+discord_bot_token: "your-token-here"
+# ID текстового канала, куда бот будет слать сообщения из игры
+discord_channel_id: "123456789012345678"
+
+# Настройки статуса бота (Presence)
+bot_status:
+  status_type: "ONLINE"          # ONLINE, IDLE, DO_NOT_DISTURB, INVISIBLE
+  activity_text: "FlorestWorld | {online} players"
+  activity_type: "PLAYING"       # PLAYING, WATCHING, LISTENING, COMPETING
+  update_interval: 60
+
+# ====================== Форматы сообщений ======================
+discord_message_format: "[MC] **{player}**: {message}"
+minecraft_discord_format: "§9[Discord] §f{discord_name}: {discord_message}"
+minecraft_discord_typing_format: "§9[Discord] §f{discord_name} печатает..."
+minecraft_discord_edited_message: "§9[Discord] §7(ред.) §f{discord_name}: {discord_message}"
+minecraft_discord_reaction_received: "§9[Discord] §f{discord_name} поставил {reaction} на сообщение {author}: {message}"
+minecraft_discord_format_with_reply: "§9[Discord] §f{discord_name}: {discord_message} §7(ответ на {author_reply})"
+
+# Сообщения при старте / выключении
+hello_message: "🚀 **Сервер запущен!** Всем удачной игры."
+goodbye_message: "🛑 **Сервер выключен.** Игроков было: `{was_players}`"
+
+# /players
+players-format: "📊 **Online Players ({online}/{max}):**\n`{list}`"
+no-players: "Nobody is online"
+
+# ====================== Команды из Discord ======================
+commands:
+  enabled: true
+  require_role: false
+  admin_role_id: "000000000000000000"
+  no_permission: "{user}, у тебя нет прав для управления сервером."
+  command_sent: "{user}, команда отправлена в консоль!"
+  command_banned: "{user}, эта команда запрещена."
+  blacklist:
+    - "/stop"
+    - "/op"
+    - "/deop"
+    - "/whitelist"
+  plus_admin:                     # Discord User ID людей, у которых всегда есть права
+    - "000000000000000000"
+
+# ====================== Join / Leave ======================
+join_leave:
+  enabled: true
+  human_joined: "📥 **{prefix}{user}** зашёл на сервер."
+  human_quited: "📤 **{prefix}{user}** покинул нас."
+
+# ====================== Command Tracking ======================
+command_tracking:
+  enabled: false
+  format: "⚠️ `{user}` использовал команду: `{command}`"
+  whitelist:
+    - "all"
+  blacklist:
+    - "/login"
+    - "/reg"
+    - "/l"
+    - "/msg"
+    - "/w"
+    - "/tell"
+
+# ====================== Фильтрация ======================
+restrictions:
+  prefix_ignore_mc: "#"           # сообщения в MC, начинающиеся с этого, не идут в Discord
+  prefix_ignore_discord: "!"      # сообщения в Discord, начинающиеся с этого, не идут в MC
+
+# ====================== Достижения ======================
+enable_advancements: true
+format_advancements: "🏆 **{prefix}{user}** получил достижение: **[{advancement}]**"
+
+# ====================== TPS Tracking ======================
+enable_tps_tracking: true
+tps_min: 15.0
+message_tps_lagg: "🚨 **Внимание!** На сервере упал TPS: `{tps}`"
+tps_message: "TPS: **{tps}**\nRAM: **{ram_usage}/{ram_maximum} MB**"
+
+# ====================== Префиксы LuckPerms ======================
+support_prefix: true
+
+# ====================== Webhook ======================
+enable_webhook: false
+webhook_url: "https://discord.com/api/webhooks/..."
+
+# ====================== 2FA ======================
+2fa_message: |
+  🔐 **2FA Login Request**
+  Игрок: `{username}`
+  IP: `{ip}`
+  Код: `{code}`
+  
+  Нажми кнопку ниже или введи код в игре: `/2fa code {code}`
+2fa_message_enter: "§cHey, {username}! Введи код из Discord: §e/2fa code <код>"
+2fa_disabled: "2FA отключена."
+2fa_connected: "На этот Discord-аккаунт привязан Minecraft-аккаунт **{player}**. Если это не ты — игнорируй."
+2fa_connected_minecraft: "§a2FA успешно установлена! Проверь доступ к Discord-аккаунту."
+2fa_not_passed: "§cСначала пройди 2FA! Команда: §e/2fa code <код из Discord>"
+2fa_inactive: "§c2FA не активирована."
+2fa_passed: "§c2FA уже пройдена."
+2fa_verified: "§aУспешный вход! Добро пожаловать."
+2fa_failed: "§cНеверный код 2FA. Если потерял доступ — обратись к администрации."
+2fa_btn_its_not_me: "§cВход отклонён через Discord."
+
+# Текст кнопок 2FA
+button_accept_login: "✅ Это я"
+button_its_not_me: "❌ Это не я"
+button_copy_code: "📋 Скопировать код"   # (на будущее, если захочешь)
+
+# ====================== /stats ======================
+stats_enabled: true
+stats_format: |
+  📊 **Статистика игрока {player}**
+  {status}
+
+  ⚔️ Убийств: **{kills}**
+  💀 Смертей: **{deaths}**
+  💰 Деньги: **{money}**
+  🕐 Общее время: **{total_time}**
+  🌐 Последний IP: `{last_ip}`
+stats_player_not_found: "❌ Игрок `{player}` не найден в базе 2FA."
+stats_not_linked: "❌ Игрок `{player}` не привязал Discord. Статистика недоступна."
+
+# PlaceholderAPI плейсхолдеры для /stats (можно менять)
+stats_placeholder_kills: "%statistic_player_kills%"
+stats_placeholder_deaths: "%statistic_deaths%"
+stats_placeholder_money: "%vault_eco_balance_formatted%"
+stats_placeholder_session: "%playtime_current_formatted%"
+stats_placeholder_total: "%playtime_total_formatted%"
+
+# ====================== Discord ↔ Telegram ======================
+discord_tg_message: "[Discord] {discord_name} → {discord_message}"
+
+# ====================== Прочее ======================
+desc_editing_bool: false          # редактирование topic канала (пока заглушка)
+on_online_desc: "Онлайн: {players_online}/{players_max} | {time}"

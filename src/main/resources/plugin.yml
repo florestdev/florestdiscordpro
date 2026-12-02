@@ -1,0 +1,33 @@
+name: FlorestDiscordPro
+version: '1.4'
+main: ru.florestdev.florestDiscordPro.FlorestDiscordPro
+api-version: '1.21'
+prefix: FLORESTDISCORDPRO
+load: STARTUP
+authors: [Kirill Borisenko]
+description: A simple plugin for Minecraft-Discord connection (forked from FlorestTelegramPRO).
+softdepend: [LuckPerms, SkinsRestorer, Essentials, PlaceholderAPI, FlorestTelegramPRO]
+folia-supported: true
+
+commands:
+  florestdiscord:
+    description: Главная команда плагина
+    aliases: [fdp, discordpro]
+    usage: /florestdiscord <reload|ban|unban|mute>
+    permission: florestdiscord.admin
+    permission-message: §cУ тебя нет права florestdiscord.admin
+
+  2fa:
+    description: Двухфакторная аутентификация
+    aliases: [twofa, 2factor]
+    usage: /2fa <enable|disable|code> [аргументы]
+    permission-message: §cНет доступа к 2FA
+
+permissions:
+  florestdiscord.admin:
+    description: Полный доступ к командам плагина
+    default: op
+
+  2fa.admin:
+    description: Позволяет управлять 2FA других игроков
+    default: op
