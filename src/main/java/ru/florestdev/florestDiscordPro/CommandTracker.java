@@ -5,7 +5,10 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 public class CommandTracker implements Listener {
 
@@ -19,46 +22,64 @@ public class CommandTracker implements Listener {
 
     public void register() {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
-        plugin.getLogger().info("CommandTracker (Discord) успешно зарегистрирован!");
+        plugin.getLogger().info("CommandTracker (Discord) зарегистрирован");
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerCommandPreprocess(PlayerCommandPreprocessEvent event) {
-        // Проверяем, включен ли трекинг вообще
         if (!plugin.getConfig().getBoolean("command_tracking.enabled", false)) {
             return;
         }
 
-        String fullMessage = event.getMessage(); // Например: "/tp player1 100 200"
-        String baseCommand = fullMessage.split(" ")[0].toLowerCase(); // Извлекаем только "/tp"
+        String fullMessage = event.getMessage();
+        String baseCommand = normalizeCommand(fullMessage);
+        if (baseCommand.isEmpty()) return;
 
-        List<String> whitelist = plugin.getConfig().getStringList("command_tracking.whitelist");
-        List<String> blacklist = plugin.getConfig().getStringList("command_tracking.blacklist");
+        Set<String> whitelist = normalizeList(plugin.getConfig().getStringList("command_tracking.whitelist"));
+        Set<String> blacklist = normalizeList(plugin.getConfig().getStringList("command_tracking.blacklist"));
 
-        boolean shouldLog = false;
-
-        // Логика фильтрации
-        if (whitelist.contains("all")) {
-            // Если разрешены все, проверяем, не в черном ли списке конкретная команда
-            if (!blacklist.contains(baseCommand)) {
-                shouldLog = true;
-            }
-        } else {
-            // Если "all" нет, логируем только то, что в белом списке
-            if (whitelist.contains(baseCommand)) {
-                shouldLog = true;
-            }
+        if (blacklist.contains(baseCommand)) {
+            return;
         }
 
-        if (shouldLog) {
-            String channelId = plugin.getConfig().getString("discord_channel_id");
-            String format = plugin.getConfig().getString("command_tracking.format", "⚠️ `{user}` использовал команду: `{command}`");
+        boolean shouldLog = whitelist.contains("all") || whitelist.contains(baseCommand);
+        if (!shouldLog) return;
 
-            String message = format
-                    .replace("{user}", event.getPlayer().getName())
-                    .replace("{command}", fullMessage);
+        String channelId = plugin.getConfig().getString("discord_channel_id");
+        String format = plugin.getConfig().getString("command_tracking.format", "`{user}` использовал команду: `{command}`");
 
-            methods.sendDiscordMessage(channelId, message);
+        String message = format
+                .replace("{user}", event.getPlayer().getName())
+                .replace("{command}", fullMessage);
+
+        methods.sendDiscordMessage(channelId, message);
+    }
+
+    private static Set<String> normalizeList(List<String> entries) {
+        Set<String> result = new HashSet<>();
+        for (String entry : entries) {
+            if (entry == null) continue;
+            String norm = normalizeCommand(entry);
+            if (!norm.isEmpty()) {
+                result.add(norm);
+            }
         }
+        return result;
+    }
+
+    private static String normalizeCommand(String raw) {
+        String s = raw.trim().toLowerCase(Locale.ROOT);
+        while (s.startsWith("/")) {
+            s = s.substring(1);
+        }
+        int space = s.indexOf(' ');
+        if (space >= 0) {
+            s = s.substring(0, space);
+        }
+        int colon = s.indexOf(':');
+        if (colon >= 0) {
+            s = s.substring(colon + 1);
+        }
+        return s;
     }
 }
