@@ -34,7 +34,6 @@ public class AchievementManager implements Listener {
 
     @EventHandler
     public void onAdvancementDone(PlayerAdvancementDoneEvent event) {
-        // Пропускаем "рецепты" и прочую невидимую фигню
         if (event.getAdvancement().getDisplay() == null) return;
 
         Player player = event.getPlayer();
@@ -43,18 +42,16 @@ public class AchievementManager implements Listener {
                 .orElse("Unknown Advancement");
 
         String channelId = plugin.getConfig().getString("discord_channel_id");
-        String message = plugin.getConfig().getString("format_advancements", "🏆 {prefix}{user} получил достижение: {advancement}")
+        String message = plugin.getConfig().getString("format_advancements", "{prefix}{user} получил достижение: {advancement}")
                 .replace("{user}", player.getName())
                 .replace("{advancement}", advancementTitle);
 
-        // Обработка префикса через LuckPerms
         if (plugin.getConfig().getBoolean("support_prefix")) {
             message = message.replace("{prefix}", getPlayerPrefix(player));
         } else {
             message = message.replace("{prefix}", "");
         }
 
-        // Отправляем в Discord через обновленный метод
         methods.sendDiscordMessage(channelId, message);
     }
 
