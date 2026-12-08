@@ -1,23 +1,18 @@
 package ru.florestdev.florestDiscordPro;
 
-import org.bukkit.Bukkit;
-import org.bukkit.plugin.Plugin;
-import org.bukkit.scheduler.BukkitTask;
-
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Deque;
+import java.util.Locale;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.logging.Level;
 
 public class TPSListener {
     private final FlorestDiscordPro plugin;
     private final Methods methods;
-    private final List<Long> tickTimes = new ArrayList<>();
-    private BukkitTask tpsTask;
+    private final Deque<Long> tickTimes = new ConcurrentLinkedDeque<>();
+    private Runnable cancelTask;
     private long lastMeasurementTime = System.currentTimeMillis();
     private volatile double currentTPS = 20.0;
-
-    // Флаг, чтобы не спамить уведомлениями каждую секунду при лагах
-    private long lastNotificationSent = 0;
+    private long lastNotificationSent = 0L;
 
     public TPSListener(FlorestDiscordPro plugin) {
         this.plugin = plugin;
@@ -25,47 +20,39 @@ public class TPSListener {
     }
 
     public void startTask() {
-        if (tpsTask != null && !tpsTask.isCancelled()) {
+        if (cancelTask != null) {
             return;
         }
 
-        tpsTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        cancelTask = Sched.runGlobalTimer(plugin, () -> {
             long currentTime = System.currentTimeMillis();
-
-            // Добавляем текущее время тика
-            tickTimes.add(currentTime);
-
-            // Оставляем только тики за последнюю секунду
-            tickTimes.removeIf(tick -> tick < currentTime - 1000);
+            tickTimes.addLast(currentTime);
+            long cutoff = currentTime - 1000L;
+            while (true) {
+                Long head = tickTimes.peekFirst();
+                if (head == null || head >= cutoff) break;
+                tickTimes.pollFirst();
+            }
 
             long interval = currentTime - lastMeasurementTime;
-
-            if (interval >= 1000) {
-                currentTPS = tickTimes.size();
-
-                // Ограничиваем сверху, так как тиков не может быть больше 20
-                if (currentTPS > 20.0) currentTPS = 20.0;
-
+            if (interval >= 1000L) {
+                currentTPS = Math.min(20.0, tickTimes.size());
                 int minimum = plugin.getConfig().getInt("tps_min", 15);
-
-                // Проверяем просадку и КД на уведомления (например, раз в 5 минут)
-                if (currentTPS < minimum && (currentTime - lastNotificationSent > 300000)) {
+                if (currentTPS < minimum && (currentTime - lastNotificationSent > 300_000L)) {
                     sendLaggWarning();
                     lastNotificationSent = currentTime;
                 }
-
                 lastMeasurementTime = currentTime;
             }
-        }, 1L, 1L); // Запуск каждый ТИК для точности
+        }, 1L, 1L);
 
-        plugin.getLogger().log(Level.INFO, "Система отслеживания TPS (Discord) запущена.");
+        plugin.getLogger().log(Level.INFO, "Система отслеживания TPS (Discord) запущена");
     }
 
     private void sendLaggWarning() {
         String channelId = plugin.getConfig().getString("discord_channel_id");
-        String message = plugin.getConfig().getString("message_tps_lagg", "⚠️ На сервере упал TPS: {tps}")
-                .replace("{tps}", String.format("%.2f", currentTPS));
-
+        String message = plugin.getConfig().getString("message_tps_lagg", "На сервере упал TPS: {tps}")
+                .replace("{tps}", String.format(Locale.ROOT, "%.2f", currentTPS));
         methods.sendDiscordMessage(channelId, message);
     }
 
@@ -74,8 +61,10 @@ public class TPSListener {
     }
 
     public void stopTask() {
-        if (tpsTask != null) {
-            tpsTask.cancel();
+        if (cancelTask != null) {
+            cancelTask.run();
+            cancelTask = null;
         }
+        tickTimes.clear();
     }
 }
