@@ -280,7 +280,13 @@ public class DiscordListener extends ListenerAdapter {
         if (invoked.isEmpty()) return;
 
         Set<String> whitelist = normalizeCommandSet(plugin.getConfig().getStringList("commands.whitelist"));
-        if (!whitelist.isEmpty() && !whitelist.contains("all") && !whitelist.contains("*")) {
+        if (whitelist.isEmpty()) {
+            String bannedMsg = plugin.getConfig().getString("commands.command_banned", "Эта команда не разрешена.")
+                    .replace("{user}", event.getAuthor().getAsMention());
+            event.getChannel().sendMessage(bannedMsg).queue();
+            return;
+        }
+        if (!whitelist.contains("all") && !whitelist.contains("*")) {
             for (String cmd : invoked) {
                 if (!whitelist.contains(cmd)) {
                     String bannedMsg = plugin.getConfig().getString("commands.command_banned", "Эта команда не разрешена.")
@@ -330,7 +336,7 @@ public class DiscordListener extends ListenerAdapter {
             }
         }
 
-        return hasRole || isPlusAdmin || member.hasPermission(Permission.ADMINISTRATOR);
+        return hasRole || isPlusAdmin;
     }
 
     private static Set<String> normalizeCommandSet(List<String> rawList) {
@@ -437,7 +443,7 @@ public class DiscordListener extends ListenerAdapter {
 
     private void buildAndSendStatsEmbed(MessageReceivedEvent event, User author,
                                         String targetName, Player online, boolean isOnline) {
-        String statusEmoji = isOnline ? "🟢" : "🔴";
+        String statusEmoji = isOnline ? "[ON]" : "[OFF]";
         String statusText = isOnline ? "Online" : "Offline";
 
         String kills = parseStatPlaceholder(online, "stats_placeholder_kills", "%statistic_player_kills%");
