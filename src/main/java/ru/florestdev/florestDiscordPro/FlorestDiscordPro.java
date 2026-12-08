@@ -1,64 +1,67 @@
 package ru.florestdev.florestDiscordPro;
 
 import com.earth2me.essentials.Essentials;
-import net.luckperms.api.LuckPerms;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
-import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.util.Collections;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
 public final class FlorestDiscordPro extends JavaPlugin {
 
     private Methods methods;
     private DiscordManager discordManager;
+    private TPSListener tpsListener;
 
     public static Essentials essentials;
 
     private TwoFactorDatabase twoFactorDatabase;
-
-    public TwoFactorDatabase getTwoFactorDatabase() {return  twoFactorDatabase;}
-
     private TwoFactorHandler twoFactorHandler;
 
-    public TwoFactorHandler getTwoFactorHandler() {return  twoFactorHandler;}
-
     public static DiscordToTG discordToTG;
+
+    public TwoFactorDatabase getTwoFactorDatabase() {
+        return twoFactorDatabase;
+    }
+
+    public TwoFactorHandler getTwoFactorHandler() {
+        return twoFactorHandler;
+    }
 
     public DiscordToTG getDiscordToTG() {
         return discordToTG;
     }
 
     public void updateDiscordToTg(DiscordToTG discordToTG) {
-        this.discordToTG = discordToTG;
+        FlorestDiscordPro.discordToTG = discordToTG;
     }
 
     @Override
     public void onEnable() {
-        // 1. Сначала сохраняем/грузим конфиг
         saveDefaultConfig();
 
-        // 2. Инициализация менеджеров
         this.methods = new Methods(this);
         String token = getConfig().getString("discord_bot_token");
 
-        if (token == null || token.isEmpty() || token.equals("your-token-here")) {
+        if (token == null || token.isEmpty() || "your-token-here".equals(token)) {
             getLogger().severe("Токен Discord не указан в конфиге! Плагин выключается.");
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
 
-
         this.twoFactorDatabase = new TwoFactorDatabase(this);
+        if (!isEnabled()) return;
+
         this.twoFactorHandler = new TwoFactorHandler(this);
-        // Запускаем Дискорд бота и сохраняем в поле класса
         this.discordManager = new DiscordManager(this, token);
-        this.discordManager.start();
 
-        Objects.requireNonNull(getCommand("2fa")).setExecutor(new TwoFactorCommand(this));
+        PluginCommand twoFaCmd = getCommand("2fa");
+        if (twoFaCmd != null) {
+            twoFaCmd.setExecutor(new TwoFactorCommand(this));
+        }
 
-        // 3. Регистрация событий и команд
         getServer().getPluginManager().registerEvents(new ChatListener(this, methods), this);
 
         PlayerTracker tracker = new PlayerTracker(this, methods);
@@ -68,7 +71,6 @@ public final class FlorestDiscordPro extends JavaPlugin {
             new CommandTracker(this, methods).register();
         }
 
-        // Регистрация новой команды /florestdiscord (из твоего нового plugin.yml)
         PluginCommand mainCommand = getCommand("florestdiscord");
         if (mainCommand != null) {
             mainCommand.setExecutor(new CommandHandler(this, methods));
@@ -79,56 +81,64 @@ public final class FlorestDiscordPro extends JavaPlugin {
         }
 
         if (getConfig().getBoolean("enable_tps_tracking")) {
-            TPSListener tpsListener = new TPSListener(this);
-            tpsListener.startTask();
+            this.tpsListener = new TPSListener(this);
+            this.tpsListener.startTask();
         }
 
-        // 4. Проверка LuckPerms
-        if (getConfig().getBoolean("support_prefix")) {
-            if (getServer().getPluginManager().getPlugin("LuckPerms") == null) {
-                getLogger().warning("LuckPerms не найден! Функция префиксов будет работать некорректно.");
-            }
+        if (getConfig().getBoolean("support_prefix")
+                && getServer().getPluginManager().getPlugin("LuckPerms") == null) {
+            getLogger().warning("LuckPerms не найден, префиксы не будут отображаться.");
         }
 
-        // Интеграция с тг
         getServer().getPluginManager().registerEvents(new ServerStarted(this), this);
-
         essentials = (Essentials) Bukkit.getPluginManager().getPlugin("Essentials");
 
-        // 5. Сообщение о запуске (теперь через методы Discord)
         String channelId = getConfig().getString("discord_channel_id");
         String startMsg = getConfig().getString("hello_message");
-        methods.sendDiscordMessage(channelId, startMsg);
+        Sched.runAsync(this, () -> {
+            discordManager.start();
+            methods.sendDiscordMessage(channelId, startMsg);
+        });
 
-        getLogger().info("FlorestDiscordPRO успешно запущен и готов к работе!");
+        getLogger().info("FlorestDiscordPRO запущен");
     }
 
     @Override
     public void onDisable() {
+        if (tpsListener != null) {
+            tpsListener.stopTask();
+        }
+
         if (discordManager != null && discordManager.getJda() != null) {
             String channelId = getConfig().getString("discord_channel_id");
-            String byeMsg = getConfig().getString("goodbye_message", "🛑 Сервер выключен!")
+            String byeMsg = getConfig().getString("goodbye_message", "Сервер выключен.")
                     .replace("{was_players}", String.valueOf(getServer().getOnlinePlayers().size()));
 
             try {
-                var channel = discordManager.getJda().getTextChannelById(channelId);
-                if (channel != null) {
-                    // КЛЮЧЕВОЙ МОМЕНТ: .complete() вместо .queue()
-                    // Это заставит текущий поток ждать завершения отправки
-                    channel.sendMessage(byeMsg).complete();
+                var channel = channelId != null ? discordManager.getJda().getTextChannelById(channelId) : null;
+                if (channel != null && byeMsg != null && !byeMsg.isEmpty()) {
+                    channel.sendMessage(byeMsg)
+                            .setAllowedMentions(Collections.emptyList())
+                            .submit()
+                            .get(3, TimeUnit.SECONDS);
                 }
             } catch (Exception e) {
                 getLogger().warning("Не удалось отправить сообщение при выключении: " + e.getMessage());
             }
 
-            // Останавливаем бота аккуратно
             discordManager.stop();
         }
 
-        getLogger().info("FlorestDiscordPRO выключен. Пока-пока!");
+        if (twoFactorDatabase != null) {
+            twoFactorDatabase.close();
+        }
+        if (methods != null) {
+            methods.close();
+        }
+
+        getLogger().info("FlorestDiscordPRO выключен");
     }
 
-    // Геттеры, чтобы другие классы могли достучаться до менеджеров
     public DiscordManager getDiscordManager() {
         return discordManager;
     }
