@@ -142,7 +142,7 @@ public final class Sched {
         return cancelHandle;
     }
 
-    public static void teleport(Entity entity, Location loc) {
+    public static void teleportAsync(Entity entity, Location loc) {
         PaperLib.teleportAsync(entity, loc);
     }
 

@@ -73,7 +73,7 @@ public class TwoFactorHandler implements Listener {
             if (freezeLoc == null || freezeLoc.getWorld() == null) return;
             if (!p.getWorld().equals(freezeLoc.getWorld()) || p.getLocation().distanceSquared(freezeLoc) > 0.25) {
                 internalTeleports.add(uuid);
-                Sched.teleport(p, freezeLoc);
+                Sched.teleportAsync(p, freezeLoc);
             }
         }, 5L, 5L);
         freezeTasks.put(uuid, task);
