@@ -30,13 +30,11 @@ public class ChatListener implements Listener {
         String message = event.getMessage();
         Player player = event.getPlayer();
 
-        // 1. Проверка фильтрации (игнор префикса из конфига)
         String ignorePrefix = plugin.getConfig().getString("restrictions.prefix_ignore_mc", "#");
         if (message.startsWith(ignorePrefix)) {
             return;
         }
 
-        // 2. Формирование сообщения
         String channelId = plugin.getConfig().getString("discord_channel_id");
         String format = plugin.getConfig().getString("discord_message_format", "[MC] **{player}**: {message}");
 
@@ -44,14 +42,12 @@ public class ChatListener implements Listener {
                 .replace("{player}", player.getName())
                 .replace("{message}", message);
 
-        // 3. Обработка префикса LuckPerms
         if (plugin.getConfig().getBoolean("support_prefix")) {
             formattedMessage = formattedMessage.replace("{prefix}", getPlayerPrefix(player));
         } else {
             formattedMessage = formattedMessage.replace("{prefix}", "");
         }
 
-        // 4. Отправка в Discord
         if (!plugin.getConfig().getBoolean("enable_webhook")) {
             methods.sendDiscordMessage(channelId, formattedMessage);
         } else {
@@ -59,9 +55,6 @@ public class ChatListener implements Listener {
         }
     }
 
-    /**
-     * Получение чистого префикса игрока без кодов форматирования
-     */
     private String getPlayerPrefix(Player player) {
         try {
             RegisteredServiceProvider<LuckPerms> provider = Bukkit.getServicesManager().getRegistration(LuckPerms.class);
@@ -80,7 +73,6 @@ public class ChatListener implements Listener {
 
     public static String removeMinecraftFormatting(String text) {
         if (text == null) return "";
-        // Удаляем HEX и обычные цветовые коды
         text = HEX_GRADIENT_PATTERN.matcher(text).replaceAll("");
         text = MC_FORMAT_PATTERN.matcher(text).replaceAll("");
         return text;
