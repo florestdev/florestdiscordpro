@@ -1,108 +1,91 @@
 package ru.florestdev.florestDiscordPro;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.dv8tion.jda.api.entities.Activity;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
-import net.dv8tion.jda.api.entities.channel.concrete.PrivateChannel;
 import net.dv8tion.jda.api.interactions.components.buttons.Button;
 import net.skinsrestorer.api.SkinsRestorerProvider;
 import org.bukkit.Bukkit;
-import org.jetbrains.annotations.Unmodifiable;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.util.List;
+import java.util.Collections;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.regex.Pattern;
 
 public class Methods {
 
+    private static final Pattern DISCORD_ID_PATTERN = Pattern.compile("^\\d{17,20}$");
+
     private final FlorestDiscordPro plugin;
+    private final HttpClient httpClient = HttpClient.newHttpClient();
 
     public Methods(FlorestDiscordPro plugin) {
         this.plugin = plugin;
     }
 
-    public void sendDiscordMessageUser(String usernameOrId, String message) {
-        if (message == null || message.isEmpty()) return;
-        if (plugin.getDiscordManager() == null || plugin.getDiscordManager().getJda() == null) return;
-
-        // Сначала пробуем как ID
-        try {
-            User user = plugin.getDiscordManager().getJda().retrieveUserById(usernameOrId).complete();
-            if (user != null) {
-                user.openPrivateChannel()
-                        .flatMap(channel -> channel.sendMessage(message))
-                        .queue(success -> {}, error -> plugin.getLogger().warning("DM error: " + error.getMessage()));
-                return;
-            }
-        } catch (Exception ignored) {}
-
-        // Fallback по имени
-        @Unmodifiable List<User> users = plugin.getDiscordManager().getJda().getUsersByName(usernameOrId, false);
-        if (!users.isEmpty()) {
-            User user = users.get(0);
-            user.openPrivateChannel()
-                    .flatMap(channel -> channel.sendMessage(message))
-                    .queue(success -> {}, error -> plugin.getLogger().warning("DM error: " + error.getMessage()));
-        }
+    public static boolean isValidDiscordId(String value) {
+        return value != null && DISCORD_ID_PATTERN.matcher(value.trim()).matches();
     }
 
-    /**
-     * Отправка ЛС с кнопками (для 2FA)
-     */
-    public void sendDiscordMessageWithButtons(String usernameOrId, String message, Button... buttons) {
-        if (message == null || message.isEmpty()) return;
+    public void close() {
+        httpClient.close();
+    }
+
+    public void sendDiscordMessageUser(String discordUserId, String message) {
+        if (message == null || message.isEmpty() || !isValidDiscordId(discordUserId)) return;
         if (plugin.getDiscordManager() == null || plugin.getDiscordManager().getJda() == null) return;
 
-        try {
-            User user = null;
-            try {
-                user = plugin.getDiscordManager().getJda().retrieveUserById(usernameOrId).complete();
-            } catch (Exception ignored) {}
+        plugin.getDiscordManager().getJda().retrieveUserById(discordUserId.trim()).queue(
+                user -> user.openPrivateChannel()
+                        .flatMap(channel -> channel.sendMessage(message).setAllowedMentions(Collections.emptyList()))
+                        .queue(success -> {}, error -> plugin.getLogger().warning("Ошибка отправки ЛС: " + error.getMessage())),
+                error -> plugin.getLogger().warning("Пользователь Discord не найден: " + discordUserId)
+        );
+    }
 
-            if (user == null) {
-                List<User> users = plugin.getDiscordManager().getJda().getUsersByName(usernameOrId, false);
-                if (!users.isEmpty()) user = users.get(0);
-            }
+    public void sendDiscordMessageWithButtons(String discordUserId, String message, Button... buttons) {
+        if (message == null || message.isEmpty() || !isValidDiscordId(discordUserId)) return;
+        if (plugin.getDiscordManager() == null || plugin.getDiscordManager().getJda() == null) return;
 
-            if (user == null) {
-                plugin.getLogger().warning("Не удалось найти пользователя Discord: " + usernameOrId);
-                return;
-            }
-
-            User finalUser = user;
-            user.openPrivateChannel().queue(channel -> {
-                channel.sendMessage(message)
-                        .setActionRow(buttons)
-                        .queue(
-                                success -> plugin.getLogger().info("2FA сообщение с кнопками отправлено " + finalUser.getName()),
-                                error -> plugin.getLogger().warning("Ошибка отправки 2FA кнопок: " + error.getMessage())
-                        );
-            });
-        } catch (Exception e) {
-            plugin.getLogger().severe("Ошибка sendDiscordMessageWithButtons: " + e.getMessage());
-        }
+        plugin.getDiscordManager().getJda().retrieveUserById(discordUserId.trim()).queue(
+                user -> user.openPrivateChannel().queue(
+                        channel -> channel.sendMessage(message)
+                                .setAllowedMentions(Collections.emptyList())
+                                .setActionRow(buttons)
+                                .queue(
+                                        success -> plugin.getLogger().info("2FA сообщение с кнопками отправлено " + user.getId()),
+                                        error -> plugin.getLogger().warning("Ошибка отправки 2FA кнопок: " + error.getMessage())
+                                ),
+                        error -> plugin.getLogger().warning("Не удалось открыть ЛС: " + error.getMessage())
+                ),
+                error -> plugin.getLogger().warning("Не удалось найти пользователя Discord: " + discordUserId)
+        );
     }
 
     public void sendDiscordMessage(String channelId, String message) {
-        if (message == null || message.isEmpty()) return;
+        if (message == null || message.isEmpty() || channelId == null || channelId.isEmpty()) return;
         if (plugin.getDiscordManager() == null || plugin.getDiscordManager().getJda() == null) return;
 
         try {
             TextChannel channel = plugin.getDiscordManager().getJda().getTextChannelById(channelId);
             if (channel != null) {
-                channel.sendMessage(message).queue(
-                        success -> {},
-                        error -> plugin.getLogger().warning("Не удалось отправить сообщение в Discord: " + error.getMessage())
-                );
+                channel.sendMessage(message)
+                        .setAllowedMentions(Collections.emptyList())
+                        .queue(
+                                success -> {},
+                                error -> plugin.getLogger().warning("Не удалось отправить сообщение в Discord: " + error.getMessage())
+                        );
             } else {
                 plugin.getLogger().warning("Канал с ID " + channelId + " не найден!");
             }
         } catch (Exception e) {
-            plugin.getLogger().severe("Ошибка при отправке сообщения: " + e.getMessage());
+            plugin.getLogger().log(Level.SEVERE, "Ошибка при отправке сообщения", e);
         }
     }
 
@@ -117,64 +100,74 @@ public class Methods {
     }
 
     public void banDiscordUser(String userId, String reason) {
+        if (!isValidDiscordId(userId)) return;
         if (plugin.getDiscordManager() == null || plugin.getDiscordManager().getJda() == null) return;
 
         String channelId = plugin.getConfig().getString("discord_channel_id");
-        TextChannel channel = plugin.getDiscordManager().getJda().getTextChannelById(channelId);
+        TextChannel channel = channelId != null ? plugin.getDiscordManager().getJda().getTextChannelById(channelId) : null;
 
         if (channel != null) {
-            channel.getGuild().ban(net.dv8tion.jda.api.entities.User.fromId(userId), 0, TimeUnit.DAYS)
+            channel.getGuild().ban(User.fromId(userId.trim()), 0, TimeUnit.DAYS)
                     .reason(reason)
                     .queue(
                             success -> plugin.getLogger().info("Пользователь " + userId + " забанен в Discord."),
-                            error -> plugin.getLogger().warning("Не удалось забанить")
+                            error -> plugin.getLogger().warning("Не удалось забанить: " + error.getMessage())
                     );
         }
     }
 
     public void sendWebhookMessage(String playerName, String message) {
-        String channelId = plugin.getConfig().getString("discord_channel_id");
-        var jda = plugin.getDiscordManager().getJda();
-        var channel = jda.getTextChannelById(channelId);
-        if (channel == null) return;
-
+        if (message == null || message.isEmpty()) return;
         String webhookUrl = plugin.getConfig().getString("webhook_url");
-        String skinName = playerName;
+        if (webhookUrl == null || !webhookUrl.startsWith("https://")) return;
 
+        String skinName = playerName;
         try {
             if (Bukkit.getPluginManager().isPluginEnabled("SkinsRestorer")) {
                 var skinsRestorer = SkinsRestorerProvider.get();
-                var skinStorage = skinsRestorer.getSkinStorage();
-                var skin = skinStorage.findSkinData(playerName);
+                var skin = skinsRestorer.getSkinStorage().findSkinData(playerName);
                 if (skin.isPresent()) {
                     skinName = skin.get().getIdentifier().toString();
                 }
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
+
+        JsonObject allowedMentions = new JsonObject();
+        allowedMentions.add("parse", new JsonArray());
 
         JsonObject json = new JsonObject();
         json.addProperty("content", message);
         json.addProperty("username", playerName);
         json.addProperty("avatar_url", "https://minotar.net/helm/" + skinName + "/100.png");
+        json.add("allowed_mentions", allowedMentions);
 
-        HttpClient client = HttpClient.newHttpClient();
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(webhookUrl))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(json.toString()))
-                .build();
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(webhookUrl))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json.toString()))
+                    .build();
 
-        client.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+            httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                    .exceptionally(ex -> {
+                        plugin.getLogger().warning("Ошибка отправки webhook: " + ex.getMessage());
+                        return null;
+                    });
+        } catch (IllegalArgumentException ex) {
+            plugin.getLogger().warning("Некорректный webhook_url: " + ex.getMessage());
+        }
     }
 
     public void unbanDiscordUser(String userId) {
+        if (!isValidDiscordId(userId)) return;
         if (plugin.getDiscordManager() == null || plugin.getDiscordManager().getJda() == null) return;
 
         String channelId = plugin.getConfig().getString("discord_channel_id");
-        TextChannel channel = plugin.getDiscordManager().getJda().getTextChannelById(channelId);
+        TextChannel channel = channelId != null ? plugin.getDiscordManager().getJda().getTextChannelById(channelId) : null;
 
         if (channel != null) {
-            channel.getGuild().unban(net.dv8tion.jda.api.entities.User.fromId(userId)).queue(
+            channel.getGuild().unban(User.fromId(userId.trim())).queue(
                     success -> plugin.getLogger().info("Пользователь " + userId + " разбанен."),
                     error -> plugin.getLogger().warning("Не удалось разбанить: " + error.getMessage())
             );
@@ -182,13 +175,14 @@ public class Methods {
     }
 
     public void muteDiscordUser(String userId, int minutes) {
+        if (!isValidDiscordId(userId)) return;
         if (plugin.getDiscordManager() == null || plugin.getDiscordManager().getJda() == null) return;
 
         String channelId = plugin.getConfig().getString("discord_channel_id");
-        TextChannel channel = plugin.getDiscordManager().getJda().getTextChannelById(channelId);
+        TextChannel channel = channelId != null ? plugin.getDiscordManager().getJda().getTextChannelById(channelId) : null;
 
         if (channel != null) {
-            channel.getGuild().timeoutFor(net.dv8tion.jda.api.entities.User.fromId(userId), java.time.Duration.ofMinutes(minutes)).queue();
+            channel.getGuild().timeoutFor(User.fromId(userId.trim()), java.time.Duration.ofMinutes(minutes)).queue();
         }
     }
 }

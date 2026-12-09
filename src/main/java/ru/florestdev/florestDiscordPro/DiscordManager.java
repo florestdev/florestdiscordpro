@@ -20,19 +20,17 @@ public class DiscordManager {
         try {
             JDABuilder builder = JDABuilder.createDefault(token)
                     .enableIntents(
-                            GatewayIntent.GUILD_MESSAGES,      // это для сообщений
-                            GatewayIntent.MESSAGE_CONTENT,     // это для чтения содержимого сообщений
-                            GatewayIntent.GUILD_MESSAGE_TYPING,    // 👈 ЭТО ДЛЯ ПЕЧАТИ В СЕРВЕРНЫХ КАНАЛАХ
-                            GatewayIntent.DIRECT_MESSAGE_TYPING    // 👈 ЭТО ДЛЯ ПЕЧАТИ В ЛС
+                            GatewayIntent.GUILD_MESSAGES,
+                            GatewayIntent.MESSAGE_CONTENT,
+                            GatewayIntent.GUILD_MESSAGE_TYPING,
+                            GatewayIntent.DIRECT_MESSAGE_TYPING
                     )
                     .setStatus(OnlineStatus.valueOf(plugin.getConfig().getString("bot_status.status_type", "ONLINE").toUpperCase()))
                     .setActivity(Activity.playing(plugin.getConfig().getString("bot_status.activity_text", "FlorestWorld").replace("{online}", String.valueOf(plugin.getServer().getOnlinePlayers().size()))))
-
-                    // ВОТ ТУТ ГЛАВНОЕ ИЗМЕНЕНИЕ:
                     .addEventListeners(new DiscordListener((FlorestDiscordPro) plugin));
 
             jda = builder.build();
-            jda.awaitReady(); // Рекомендую добавить, чтобы бот успел прогрузиться
+            jda.awaitReady();
             plugin.getLogger().info("FlorestDiscordPRO: Бот успешно авторизован!");
 
         } catch (Exception e) {
@@ -42,7 +40,7 @@ public class DiscordManager {
 
     public void stop() {
         if (jda != null) {
-            jda.shutdownNow(); // Мгновенно выключаем бота при выключении сервера
+            jda.shutdownNow();
         }
     }
 

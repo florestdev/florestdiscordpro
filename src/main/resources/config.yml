@@ -31,19 +31,19 @@ no-players: "Nobody is online"
 
 # ====================== Команды из Discord ======================
 commands:
-  enabled: true
-  require_role: false
+  enabled: false
+  require_role: true
   admin_role_id: "000000000000000000"
   no_permission: "{user}, у тебя нет прав для управления сервером."
   command_sent: "{user}, команда отправлена в консоль!"
   command_banned: "{user}, эта команда запрещена."
+  whitelist: []
   blacklist:
     - "/stop"
     - "/op"
     - "/deop"
     - "/whitelist"
-  plus_admin:                     # Discord User ID людей, у которых всегда есть права
-    - "000000000000000000"
+  plus_admin: []
 
 # ====================== Join / Leave ======================
 join_leave:
@@ -59,6 +59,7 @@ command_tracking:
     - "all"
   blacklist:
     - "/login"
+    - "/register"
     - "/reg"
     - "/l"
     - "/msg"
@@ -121,7 +122,6 @@ stats_format: |
   💀 Смертей: **{deaths}**
   💰 Деньги: **{money}**
   🕐 Общее время: **{total_time}**
-  🌐 Последний IP: `{last_ip}`
 stats_player_not_found: "❌ Игрок `{player}` не найден в базе 2FA."
 stats_not_linked: "❌ Игрок `{player}` не привязал Discord. Статистика недоступна."
 
