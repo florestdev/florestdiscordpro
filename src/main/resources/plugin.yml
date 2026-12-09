@@ -1,10 +1,10 @@
 name: FlorestDiscordPro
-version: '1.4'
+version: '1.5'
 main: ru.florestdev.florestDiscordPro.FlorestDiscordPro
 api-version: '1.21'
 prefix: FLORESTDISCORDPRO
 load: STARTUP
-authors: [Kirill Borisenko]
+authors: [Kirill Borisenko, javaroot]
 description: A simple plugin for Minecraft-Discord connection (forked from FlorestTelegramPRO).
 softdepend: [LuckPerms, SkinsRestorer, Essentials, PlaceholderAPI, FlorestTelegramPRO]
 folia-supported: true
