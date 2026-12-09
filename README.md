@@ -79,9 +79,9 @@
 <dependency>
 	    <groupId>com.github.florestdev</groupId>
 	    <artifactId>florestdiscordpro</artifactId>
-	    <version>1.4</version>
+	    <version>1.5</version>
 	</dependency>
 ```
 ---
 
-**Разработчик:** [FlorestDev](https://github.com/florestdev)  
+**Разработчик:** [FlorestDev](https://github.com/florestdev), [javaroot](https://github.com/JavaRoot1337) 
